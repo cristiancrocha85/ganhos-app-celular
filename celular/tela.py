@@ -474,6 +474,11 @@ class GanhosApp(App):
             return tela_de_erro(traceback.format_exc(), self.user_data_dir)
 
     def _montar(self):
+        try:
+            import __main__
+            __main__.log("montando telas")
+        except Exception:
+            pass
         self.config_app = Config(self.user_data_dir)
         self.fila = Fila(self.user_data_dir)
         self.resumo = Resumo(self.user_data_dir)
@@ -532,6 +537,11 @@ class GanhosApp(App):
 
 def tela_de_erro(texto_erro, pasta=None):
     """Mostra o erro na tela (em vez de o app fechar) e grava em erro.txt."""
+    try:
+        import __main__
+        __main__.log("ERRO AO MONTAR A TELA:\n" + texto_erro)
+    except Exception:
+        pass
     if pasta:
         try:
             from pathlib import Path

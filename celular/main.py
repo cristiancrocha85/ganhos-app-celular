@@ -1,26 +1,62 @@
-"""Ganhos App - celular. Abre a tela; se algo der errado, mostra o erro em vez de fechar."""
+"""Ganhos App - celular.
 
+Grava um registro de tudo o que acontece ao abrir em
+    Download/ganhos_app_log.txt   (no armazenamento do celular)
+para descobrir por que o app fecha. Pega até erros que derrubam o app
+antes de qualquer tela aparecer.
+"""
+
+import datetime
+import faulthandler
+import os
+import sys
 import traceback
 
+_LOG = None
+for _pasta in ("/storage/emulated/0/Download", "/sdcard/Download"):
+    try:
+        _LOG = open(os.path.join(_pasta, "ganhos_app_log.txt"), "w", encoding="utf-8", buffering=1)
+        break
+    except OSError:
+        continue
+
+
+def log(msg):
+    if _LOG:
+        _LOG.write(f"{datetime.datetime.now():%H:%M:%S} {msg}\n")
+        _LOG.flush()
+
+
+if _LOG:
+    faulthandler.enable(_LOG)          # erros "graves" (o app some sem aviso) também vão para o arquivo
+log(f"inicio - Python {sys.version.split()[0]}")
+
+
+def _erro_nao_tratado(tipo, valor, tb):
+    log("ERRO NAO TRATADO:\n" + "".join(traceback.format_exception(tipo, valor, tb)))
+
+
+sys.excepthook = _erro_nao_tratado
+
 try:
+    log("importando kivy")
+    import kivy  # noqa: F401
+    log(f"kivy {kivy.__version__} ok")
+
+    from kivy.base import ExceptionHandler, ExceptionManager
+
+    class _Registrar(ExceptionHandler):
+        def handle_exception(self, inst):
+            log("ERRO DENTRO DO APP:\n" + traceback.format_exc())
+            return ExceptionManager.RAISE
+
+    ExceptionManager.add_handler(_Registrar())
+
+    log("importando tela")
     from tela import GanhosApp
-except Exception:
-    _ERRO = traceback.format_exc()
-
-    from kivy.app import App
-    from kivy.metrics import dp, sp
-    from kivy.uix.label import Label
-    from kivy.uix.scrollview import ScrollView
-
-    class GanhosApp(App):
-        def build(self):
-            rolagem = ScrollView()
-            lb = Label(text="O app encontrou um erro ao abrir. Tire um print e mande:\n\n" + _ERRO,
-                       font_size=sp(12), size_hint_y=None, halign="left", valign="top")
-            lb.bind(width=lambda w, v: setattr(w, "text_size", (v - dp(16), None)))
-            lb.bind(texture_size=lambda w, v: setattr(w, "height", v[1] + dp(40)))
-            rolagem.add_widget(lb)
-            return rolagem
-
-if __name__ == "__main__":
+    log("tela ok - abrindo")
     GanhosApp().run()
+    log("app fechado normalmente")
+except BaseException:
+    log("ERRO:\n" + traceback.format_exc())
+    raise
