@@ -10,7 +10,7 @@ import secrets
 import time
 from urllib.parse import quote, urlencode
 
-import requests
+from .http import Sessao
 
 TIMEOUT = 20
 
@@ -30,7 +30,7 @@ class Armazenamento:
     def __init__(self, config, pasta_remota, http=None):
         self.config = config
         self.pasta = pasta_remota.strip("/")
-        self.http = http or requests.Session()
+        self.http = http or Sessao()
 
     # -- login ---------------------------------------------------------------
     def conectado(self) -> bool:
