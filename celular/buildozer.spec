@@ -21,6 +21,10 @@ android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 
+# Versões travadas (as mais novas quebram com o Kivy 2.3.1)
+android.ndk = 25b
+p4a.branch = v2024.01.21
+
 [buildozer]
 log_level = 2
 warn_on_root = 0
