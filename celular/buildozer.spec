@@ -10,7 +10,7 @@ source.include_exts = py,png,jpg,kv,json
 source.exclude_dirs = bin,.buildozer,testes
 
 version = 0.1.0
-requirements = python3,kivy==2.3.1,requests,urllib3,certifi,idna,charset-normalizer
+requirements = python3,kivy==2.3.1,certifi
 
 orientation = portrait
 fullscreen = 0
