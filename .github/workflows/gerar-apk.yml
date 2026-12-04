@@ -1,22 +1,31 @@
 name: Gerar APK do celular
 
+# Gera os dois apps de uma vez:
+#   GanhosApp-teste   -> "Ganhos App Teste" (Dropbox, pasta Ganhos App/celular_teste)
+#   GanhosApp-oficial -> "Ganhos App"       (OneDrive, pasta Ganhos App/celular)
+
 on:
-  workflow_dispatch:
+  workflow_dispatch:        # botão "Run workflow" na aba Actions
   push:
     paths:
       - "celular/**"
+      - ".github/workflows/**"
 
 jobs:
   apk:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [teste, oficial]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -28,19 +37,39 @@ jobs:
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install --upgrade buildozer "Cython==0.29.33" virtualenv
 
+      - name: Preparar a versão oficial
+        if: matrix.variante == 'oficial'
+        working-directory: celular
+        run: |
+          sed -i 's/^TESTE = True/TESTE = False/' nucleo/config.py
+          sed -i 's/^title = .*/title = Ganhos App/' buildozer.spec
+          sed -i 's/^package.name = .*/package.name = ganhosapp/' buildozer.spec
+          sed -i 's/icone_teste.png/icone_oficial.png/; s/abertura_teste.png/abertura_oficial.png/' buildozer.spec
+          grep -n "^TESTE" nucleo/config.py
+          grep -n "^title\|^package.name\|filename" buildozer.spec
+
       - name: Cache do buildozer
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.buildozer
             celular/.buildozer
-          key: buildozer-${{ hashFiles('celular/buildozer.spec') }}
+          key: buildozer-${{ matrix.variante }}-${{ hashFiles('celular/buildozer.spec') }}
+          restore-keys: buildozer-${{ matrix.variante }}-
 
       - name: Gerar APK
         working-directory: celular
-        run: yes | buildozer android debug
+        run: |
+          yes | buildozer android debug > build.log 2>&1 || { echo "===== ULTIMAS LINHAS ====="; tail -n 150 build.log; exit 1; }
+          tail -n 20 build.log
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
+        if: failure()
         with:
-          name: GanhosApp-apk
+          name: log-do-erro-${{ matrix.variante }}
+          path: celular/build.log
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: GanhosApp-${{ matrix.variante }}
           path: celular/bin/*.apk
