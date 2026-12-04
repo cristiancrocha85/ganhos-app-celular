@@ -6,38 +6,58 @@ from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # VERSÃO: True = app de teste ("Ganhos App Teste"), False = oficial.
-# Também troque "package.name" e "title" no buildozer.spec.
+# O GitHub gera os dois APKs: para o oficial ele troca esta linha sozinho.
 # ---------------------------------------------------------------------------
 TESTE = True
 
 NOME_APP = "Ganhos App Teste" if TESTE else "Ganhos App"
+
 # Mesma pasta da sincronização PC <-> notebook, numa subpasta só do celular
 PASTA_REMOTA = "Ganhos App/celular_teste" if TESTE else "Ganhos App/celular"
 
-CATEGORIAS_SAIDA = ["Combustível", "Alimentação", "Pedágio", "Manutenção", "Empréstimo", "Outros"]
+# Serviço usado na primeira vez que o app abre (dá para trocar nas Configurações)
+SERVICO_PADRAO = "dropbox" if TESTE else "onedrive"
 
 # ---------------------------------------------------------------------------
-# Chaves dos serviços (veja o LEIA-ME, passo 2). São públicas, não são senha.
+# Chaves dos serviços. São públicas, não são senha.
 # ---------------------------------------------------------------------------
-ONEDRIVE_CLIENT_ID = "a93b8217-1a1d-476c-8055-9f0624b89dd1"     # "ID do aplicativo (cliente)" do registro na Microsoft
-DROPBOX_APP_KEY = ""        # "App key" do app criado no Dropbox
+ONEDRIVE_CLIENT_ID = "a93b8217-1a1d-476c-8055-9f0624b89dd1"
+DROPBOX_APP_KEY = "hj1iguvqo7i4v57"
 
 SERVICOS = ("onedrive", "dropbox", "nenhum")
 NOMES_SERVICO = {"onedrive": "OneDrive", "dropbox": "Dropbox", "nenhum": "Nenhum"}
 
+CONTAS = ["Conta Uber", "Carteira 99", "Conta Pix"]
+ORIGENS = ["Uber", "99", "Particular", "Outro"]
+CONTA_DA_ORIGEM = {"Uber": "Conta Uber", "99": "Carteira 99", "Particular": "Conta Pix", "Outro": "Conta Pix"}
+TRANSF_DE = ["Carteira 99", "Conta Pix"]
+TRANSF_PARA = ["Conta Uber", "Conta Pix"]
+CATEGORIAS_SAIDA = ["Combustível", "Alimentação", "Pedágio", "Manutenção", "Empréstimo", "Outros"]
+
+TEMAS = ("automatico", "claro", "escuro")
+NOMES_TEMA = {"automatico": "Automático", "claro": "Claro", "escuro": "Escuro"}
+
 
 class Config:
-    """Guarda serviço escolhido e tokens num JSON dentro do app."""
+    """Guarda serviço escolhido, tema e tokens num JSON dentro do app."""
 
     def __init__(self, pasta_dados):
         self.pasta = Path(pasta_dados)
         self.pasta.mkdir(parents=True, exist_ok=True)
         self.arquivo = self.pasta / "config.json"
-        self.dados = {"servico": "nenhum", "tokens": {}}
+        self.dados = {"servico": SERVICO_PADRAO, "tema": "automatico", "tokens": {}}
         try:
             self.dados.update(json.loads(self.arquivo.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             pass
+        # O app de teste passou a usar o Dropbox (o oficial fica no OneDrive)
+        if TESTE and self.dados.get("migracao", 0) < 2:
+            self.dados["servico"] = "dropbox"
+            self.dados["migracao"] = 2
+            try:
+                self.salvar()
+            except OSError:
+                pass
 
     def salvar(self):
         temp = self.arquivo.with_suffix(".tmp")
@@ -46,12 +66,22 @@ class Config:
 
     @property
     def servico(self):
-        s = self.dados.get("servico", "nenhum")
+        s = self.dados.get("servico", SERVICO_PADRAO)
         return s if s in SERVICOS else "nenhum"
 
     @servico.setter
     def servico(self, valor):
         self.dados["servico"] = valor if valor in SERVICOS else "nenhum"
+        self.salvar()
+
+    @property
+    def tema(self):
+        t = self.dados.get("tema", "automatico")
+        return t if t in TEMAS else "automatico"
+
+    @tema.setter
+    def tema(self, valor):
+        self.dados["tema"] = valor if valor in TEMAS else "automatico"
         self.salvar()
 
     def tokens(self, servico):

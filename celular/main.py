@@ -1,6 +1,6 @@
 """Ganhos App - celular.
 
-Grava um registro de tudo o que acontece ao abrir em
+No app de TESTE, grava um registro de tudo o que acontece ao abrir em
     Download/ganhos_app_log.txt   (no armazenamento do celular)
 para descobrir por que o app fecha. Pega até erros que derrubam o app
 antes de qualquer tela aparecer.
@@ -13,12 +13,17 @@ import sys
 import traceback
 
 _LOG = None
-for _pasta in ("/storage/emulated/0/Download", "/sdcard/Download"):
-    try:
-        _LOG = open(os.path.join(_pasta, "ganhos_app_log.txt"), "w", encoding="utf-8", buffering=1)
-        break
-    except OSError:
-        continue
+try:
+    from nucleo.config import TESTE as _TESTE
+except Exception:
+    _TESTE = True
+if _TESTE:                       # só o app de teste grava o registro na pasta Download
+    for _pasta in ("/storage/emulated/0/Download", "/sdcard/Download"):
+        try:
+            _LOG = open(os.path.join(_pasta, "ganhos_app_log.txt"), "w", encoding="utf-8", buffering=1)
+            break
+        except OSError:
+            continue
 
 
 def log(msg):
