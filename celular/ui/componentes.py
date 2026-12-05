@@ -258,6 +258,12 @@ class Campo(TextInput):
                          background_normal="", background_active="", background_color=(0, 0, 0, 0),
                          padding=(dp(12), dp(12)), write_tab=False, **kw)
         self.height = dp(46)
+        # aplica de novo depois de criar: no modo escuro o estilo padrão do Kivy deixava o texto escuro
+        self.foreground_color = tema["texto"]
+        self.disabled_foreground_color = tema["fraco"]
+        self.hint_text_color = tema["fraco2"]
+        self.cursor_color = tema["verde_txt"]
+        self.selection_color = (*tema["verde_txt"][:3], 0.35)
         fundo(self, tema["card"], dp(12), tema["borda"])
 
 
@@ -329,9 +335,10 @@ class Girador(Widget):
 
     def _desenhar(self, *_):
         cx, cy = self.center
-        r = dp(20)
+        r = self.width * 0.385
         self._circulo.pos, self._circulo.size = self.pos, self.size
-        self._contorno.circle = (cx, cy, dp(25.5))
+        self._circulo.radius = [self.width / 2]
+        self._contorno.circle = (cx, cy, self.width / 2 - dp(0.5))
         self.logo.center = self.center
         if self._evento:                                   # girando
             ini = self.angulo
@@ -430,3 +437,23 @@ class PainelAtualizavel(FloatLayout):
         anim = Animation(opacity=0, top=self.top + dp(10), duration=0.25)
         anim.bind(on_complete=lambda *_: self._posicionar())
         anim.start(self.girador)
+
+
+class TelaCarregando(FloatLayout):
+    """Aparece logo ao abrir, enquanto o app monta as telas (no lugar da tela preta)."""
+
+    def __init__(self, tema, **kw):
+        super().__init__(**kw)
+        fundo(self, tema["fundo"], 0)
+        self.girador = Girador(tema)
+        self.girador.size = (dp(72), dp(72))
+        self.girador.logo.size = (dp(38), dp(38))
+        self.add_widget(self.girador)
+        self.bind(pos=self._centro, size=self._centro)
+        self.girador.girar()
+
+    def _centro(self, *_):
+        self.girador.center = self.center
+
+    def parar(self):
+        self.girador.parar()

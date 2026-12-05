@@ -23,7 +23,7 @@ from nucleo import saldo
 from nucleo.config import (DROPBOX_APP_KEY, NOME_APP, NOMES_SERVICO, ONEDRIVE_CLIENT_ID, PASTA_REMOTA,
                            Config)
 from nucleo.fila import Fila, Resumo, criar_correcao
-from ui.componentes import Botao, caminho, rotulo
+from ui.componentes import Botao, TelaCarregando, caminho, rotulo
 from ui.tema import Tema, pintar_barras_do_android
 from ui.telas import Pergunta, TelaConfig, TelaHistorico, TelaInicio, TelaNovo
 
@@ -45,14 +45,29 @@ class GanhosApp(App):
 
     def build(self):
         try:
-            return self._montar()
+            self.config_app = Config(self.user_data_dir)
+            self.tema = Tema(self.config_app.tema)
+            Window.clearcolor = self.tema["fundo"]
+            self.raiz = FloatLayout()
+            self.carregando = TelaCarregando(self.tema)
+            self.raiz.add_widget(self.carregando)
+            # monta as telas depois que o logo já apareceu
+            Clock.schedule_once(self._montar_depois, 0.15)
+            return self.raiz
         except Exception:
             import traceback
             return tela_de_erro(traceback.format_exc(), self.user_data_dir)
 
+    def _montar_depois(self, _dt):
+        try:
+            self._montar()
+        except Exception:
+            import traceback
+            self.raiz.clear_widgets()
+            self.raiz.add_widget(tela_de_erro(traceback.format_exc(), self.user_data_dir))
+
     def _montar(self):
         log("montando telas")
-        self.config_app = Config(self.user_data_dir)
         self.fila = Fila(self.user_data_dir)
         self.resumo = Resumo(self.user_data_dir)
         self.criar_nuvem()
@@ -62,15 +77,16 @@ class GanhosApp(App):
         self.visao = saldo.montar(None, [], [])
         Window.softinput_mode = "below_target"
         Window.bind(on_keyboard=self._tecla)
-        self.raiz = FloatLayout()
         self._montar_telas("inicio")
         Clock.schedule_once(lambda dt: self.sincronizar(), 0.6)
-        return self.raiz
 
     def _montar_telas(self, abrir):
         self.tema = Tema(self.config_app.tema)
         Window.clearcolor = self.tema["fundo"]
         pintar_barras_do_android(self.tema)
+        if getattr(self, "carregando", None) is not None:
+            self.carregando.parar()
+            self.carregando = None
         self.raiz.clear_widgets()
         self.telas = ScreenManager(transition=NoTransition())
         self.t_inicio = TelaInicio(self)
