@@ -4,7 +4,7 @@ import os
 
 from kivy.animation import Animation
 from kivy.clock import Clock
-from kivy.graphics import Color, Line, RoundedRectangle
+from kivy.graphics import Color, InstructionGroup, Line, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.behaviors import ButtonBehavior
@@ -28,17 +28,28 @@ def caminho(*partes):
     return os.path.join(PASTA, "assets", *partes)
 
 
-def fundo(widget, cor, raio=0, borda=None, largura_borda=1):
-    """Pinta um fundo arredondado atrás do widget (e acompanha posição/tamanho)."""
-    with widget.canvas.before:
-        cor_i = Color(*cor)
-        ret = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[raio])
-        if borda is not None:
-            Color(*borda)
-            linha = Line(rounded_rectangle=(widget.x, widget.y, widget.width, widget.height, raio),
-                         width=largura_borda)
-        else:
-            linha = None
+def fundo(widget, cor, raio=0, borda=None, largura_borda=1, no_inicio=False):
+    """
+    Pinta um fundo arredondado atrás do widget (e acompanha posição/tamanho).
+    no_inicio=True: desenha ANTES do que o próprio widget já desenha. É o caso dos campos de
+    texto: o Kivy deixa a cor do texto como última cor do fundo; se o nosso fundo viesse depois,
+    o texto saía na cor da borda (escuro no tema escuro).
+    """
+    grupo = InstructionGroup()
+    cor_i = Color(*cor)
+    ret = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[raio])
+    grupo.add(cor_i)
+    grupo.add(ret)
+    linha = None
+    if borda is not None:
+        grupo.add(Color(*borda))
+        linha = Line(rounded_rectangle=(widget.x, widget.y, widget.width, widget.height, raio),
+                     width=largura_borda)
+        grupo.add(linha)
+    if no_inicio:
+        widget.canvas.before.insert(0, grupo)
+    else:
+        widget.canvas.before.add(grupo)
 
     def atualizar(*_):
         ret.pos, ret.size = widget.pos, widget.size
@@ -264,7 +275,7 @@ class Campo(TextInput):
         self.hint_text_color = tema["fraco2"]
         self.cursor_color = tema["verde_txt"]
         self.selection_color = (*tema["verde_txt"][:3], 0.35)
-        fundo(self, tema["card"], dp(12), tema["borda"])
+        fundo(self, tema["card"], dp(12), tema["borda"], no_inicio=True)
 
 
 class Teclado(GridLayout):
