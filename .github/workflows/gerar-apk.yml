@@ -3,6 +3,13 @@ name: Gerar APK do celular
 # Gera os dois apps de uma vez:
 #   GanhosApp-teste   -> "Ganhos App Teste" (Dropbox, pasta Ganhos App/celular_teste)
 #   GanhosApp-oficial -> "Ganhos App"       (OneDrive, pasta Ganhos App/celular)
+#
+# Assinatura fixa: o segredo ANDROID_DEBUG_KEYSTORE_B64 (Settings > Secrets and variables >
+# Actions) guarda a chave. Com ela, toda versão nova instala por cima da anterior, sem
+# perder o login nem os lançamentos. Sem o segredo, cada build sai com uma chave diferente.
+#
+# Ao subir a versão em celular/nucleo/versao.py, o job "publicar" cria o Release vX.Y.Z
+# com os dois APKs. É dele que o app tira a atualização automática.
 
 on:
   workflow_dispatch:        # botão "Run workflow" na aba Actions
@@ -48,6 +55,18 @@ jobs:
           grep -n "^TESTE" nucleo/config.py
           grep -n "^title\|^package.name\|filename" buildozer.spec
 
+      - name: Chave fixa de assinatura
+        env:
+          CHAVE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$CHAVE" ]; then
+            echo "$CHAVE" | base64 -d > ~/.android/debug.keystore
+            echo "Chave fixa instalada."
+          else
+            echo "::warning::Segredo ANDROID_DEBUG_KEYSTORE_B64 não configurado: o APK sai com uma chave nova e não instala por cima do anterior."
+          fi
+
       - name: Cache do buildozer
         uses: actions/cache@v5
         with:
@@ -73,3 +92,37 @@ jobs:
         with:
           name: GanhosApp-${{ matrix.variante }}
           path: celular/bin/*.apk
+
+  publicar:
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: apks
+
+      - name: Publicar o Release (só se a versão for nova)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAVE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "::warning::Sem a chave fixa de assinatura: não publico o Release (o app não conseguiria instalar por cima)."
+            exit 0
+          fi
+          VER=$(python3 -c "import sys; sys.path.insert(0, 'celular'); from nucleo.versao import __version__; print(__version__)")
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            echo "A versão v$VER já está publicada. Para publicar, suba a versão em celular/nucleo/versao.py."
+            exit 0
+          fi
+          mkdir -p publicar
+          cp "$(ls apks/GanhosApp-oficial/*.apk | head -n 1)" "publicar/GanhosApp-oficial-$VER.apk"
+          cp "$(ls apks/GanhosApp-teste/*.apk | head -n 1)" "publicar/GanhosApp-teste-$VER.apk"
+          python3 -c "import sys; sys.path.insert(0, 'celular'); from nucleo.versao import __version__, NOVIDADES; print('\n'.join('- ' + n for n in NOVIDADES.get(__version__, [])))" > notas.md
+          cat notas.md
+          gh release create "v$VER" publicar/*.apk --title "Ganhos App celular $VER" --notes-file notas.md

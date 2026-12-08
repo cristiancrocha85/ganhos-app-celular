@@ -84,6 +84,16 @@ class Config:
         self.dados["tema"] = valor if valor in TEMAS else "automatico"
         self.salvar()
 
+    @property
+    def atualizacao_auto(self):
+        """Procurar versão nova do app ao abrir (ligado por padrão)."""
+        return bool(self.dados.get("atualizacao_auto", True))
+
+    @atualizacao_auto.setter
+    def atualizacao_auto(self, valor):
+        self.dados["atualizacao_auto"] = bool(valor)
+        self.salvar()
+
     def tokens(self, servico):
         return dict(self.dados.setdefault("tokens", {}).get(servico, {}))
 

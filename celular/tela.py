@@ -8,6 +8,7 @@ somando na hora (em outra cor) o que o PC ainda não confirmou.
 
 import os
 import threading
+import webbrowser
 from datetime import datetime
 
 from kivy.app import App
@@ -19,6 +20,7 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.screenmanager import NoTransition, ScreenManager
 
 from nucleo import armazenamento as arm
+from nucleo import atualizacao
 from nucleo import saldo
 from nucleo.config import (DROPBOX_APP_KEY, NOME_APP, NOMES_SERVICO, ONEDRIVE_CLIENT_ID, PASTA_REMOTA,
                            Config)
@@ -79,6 +81,10 @@ class GanhosApp(App):
         Window.bind(on_keyboard=self._tecla)
         self._montar_telas("inicio")
         Clock.schedule_once(lambda dt: self.sincronizar(), 0.6)
+        self._procurando_atualizacao = False
+        self.status_atualizacao = ""
+        if self.config_app.atualizacao_auto:
+            Clock.schedule_once(lambda dt: self.verificar_atualizacao(manual=False), 4)
 
     def _montar_telas(self, abrir):
         self.tema = Tema(self.config_app.tema)
@@ -232,6 +238,62 @@ class GanhosApp(App):
         self.atualizar_telas()
         if depois:
             depois()
+
+    # -- atualização do app (GitHub) -----------------------------------------------
+    def verificar_atualizacao(self, manual=True):
+        """Procura versão nova no GitHub. manual=False: só fala se houver novidade."""
+        if self._procurando_atualizacao:
+            return
+        self._procurando_atualizacao = True
+        if manual:
+            self.status_atualizacao = "Procurando…"
+            self._recarregar_config()
+
+        def tarefa():
+            try:
+                info, erro = atualizacao.buscar_ultima(), ""
+            except atualizacao.ErroAtualizacao as e:
+                info, erro = None, str(e)
+            except Exception as e:  # nunca derruba o app
+                log(f"erro ao procurar atualização: {e!r}")
+                info, erro = None, "Não consegui procurar agora."
+            self._fim_atualizacao(info, erro, manual)
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    @mainthread
+    def _fim_atualizacao(self, info, erro, manual):
+        self._procurando_atualizacao = False
+        if erro:
+            self.status_atualizacao = erro
+            if manual:
+                self._recarregar_config()
+            return
+        if atualizacao.e_mais_nova(info["versao"]):
+            self.status_atualizacao = f"Versão {info['versao']} disponível."
+            self._recarregar_config()
+            notas = info["notas"][:700] + ("…" if len(info["notas"]) > 700 else "")
+            self.perguntar(
+                f"Versão {info['versao']} disponível",
+                f"Você tem a {atualizacao.__version__}.\n\n{notas}".strip(),
+                [("Atualizar", lambda: self._baixar(info), "principal"),
+                 ("Agora não", None, "normal")])
+        else:
+            self.status_atualizacao = f"Você já está na versão mais nova ({atualizacao.__version__})."
+            if manual:
+                self._recarregar_config()
+                self.mensagem(self.status_atualizacao, 3)
+
+    def _baixar(self, info):
+        webbrowser.open(info["url_apk"])
+        self.avisar("Baixando a atualização",
+                    "O download abriu no navegador. Quando terminar, toque no arquivo baixado "
+                    "(ou na notificação) e depois em \"Instalar\". Seus lançamentos e o login "
+                    "continuam. Se pedir, permita instalar apps desta fonte.")
+
+    def _recarregar_config(self):
+        if getattr(self, "telas", None) is not None and self.telas.current == "config":
+            self.t_config.atualizar()
 
     # -- ciclo de vida do Android ----------------------------------------------------
     def on_pause(self):

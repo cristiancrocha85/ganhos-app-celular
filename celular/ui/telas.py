@@ -186,6 +186,41 @@ class Pergunta(ModalView):
 
 
 # ---------------------------------------------------------------------------
+# Barra da meta dividida por conta (no cartão verde): tons de branco e o Pix em laranja
+COR_PIX = (0.984, 0.749, 0.141, 1)          # #FBBF24
+COR_PIX_HEX = "fbbf24"
+CORES_CONTA = {"Conta Uber": (1, 1, 1, 1), "Carteira 99": (1, 1, 1, 0.72),
+               "Dinheiro em mãos": (1, 1, 1, 0.5), "Conta Pix": COR_PIX}
+
+
+def barra_por_conta(v, t):
+    barra = BoxLayout(size_hint_y=None, height=dp(8))
+    fundo(barra, (1, 1, 1, 0.28), dp(4))
+    meta = v["meta"] or 1
+    partes = [(nome, valor) for nome, valor, _p in v["contas"] if valor > 0]
+    soma = sum(valor for _n, valor in partes)
+    cheio = max(min(v["saldo_total"], meta), 0) / meta          # fração da barra preenchida
+    usado = 0.0
+    if soma and cheio > 0:
+        # Uber, 99, Dinheiro e por último o Pix a transferir
+        partes.sort(key=lambda p: 1 if p[0] == "Conta Pix" else 0)
+        for nome, valor in partes:
+            f = cheio * valor / soma
+            if f <= 0:
+                continue
+            w = Widget(size_hint_x=f)
+            fundo(w, CORES_CONTA.get(nome, t["barra_meta"]), dp(4))
+            barra.add_widget(w)
+            usado += f
+    elif cheio > 0:
+        w = Widget(size_hint_x=cheio)
+        fundo(w, t["barra_meta"], dp(4))
+        barra.add_widget(w)
+        usado = cheio
+    barra.add_widget(Widget(size_hint_x=max(1 - usado, 0.0001)))
+    return barra
+
+
 class TelaInicio(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="inicio", **kw)
@@ -259,21 +294,32 @@ class TelaInicio(Screen):
                 linha.add_widget(rotulo_linha(f"{v['porcentagem']}%", 12, branco, negrito=True,
                                               alinhar="right", size_hint_x=None, width=dp(50)))
                 card.add_widget(linha)
-                barra = BoxLayout(size_hint_y=None, height=dp(8))
-                fundo(barra, (1, 1, 1, 0.28), dp(4))
-                cheio = Widget(size_hint_x=max(v["porcentagem"], 1) / 100)
-                fundo(cheio, t["barra_meta"], dp(4))
-                barra.add_widget(cheio)
-                barra.add_widget(Widget(size_hint_x=max(100 - v["porcentagem"], 0.01) / 100))
-                card.add_widget(barra)
-                pag = ""
-                if v.get("pagamento"):
-                    try:
-                        pag = f" · pagamento dia {date.fromisoformat(v['pagamento']):%d/%m}"
-                    except ValueError:
-                        pass
-                falta = f"Faltam {formatar(v['faltam'])}" if v["faltam"] else "Meta batida!"
-                card.add_widget(rotulo(falta + pag, 12, (1, 1, 1, 0.9)))
+                card.add_widget(barra_por_conta(v, t))
+                pix = next((valor for nome, valor, _p in v["contas"] if nome == "Conta Pix"), 0)
+                if pix > 0:
+                    card.add_widget(rotulo(f"[color={COR_PIX_HEX}]●[/color] Pix a transferir: "
+                                           f"{formatar(pix)}", 12, branco))
+                if v.get("atrasado"):
+                    dias = v.get("dias_atraso", 0)
+                    quando = "hoje" if dias == 0 else f"há {dias} {'dia' if dias == 1 else 'dias'}"
+                    falta = (f"Faltam {formatar(v['faltam'])}" if v["faltam"] else "Meta batida, já dá para pagar!")
+                    caixa_atraso = Caixa(t["pendente_claro"], 12, padding=(dp(10), dp(8)), spacing=dp(2))
+                    caixa_atraso.add_widget(rotulo(f"⚠ Pagamento em atraso {quando}", 13, t["pendente"],
+                                                   negrito=True))
+                    caixa_atraso.add_widget(rotulo(falta, 12, t["pendente"]))
+                    card.add_widget(caixa_atraso)
+                else:
+                    pag = ""
+                    if v.get("pagamento"):
+                        try:
+                            pag = f" · pagamento dia {date.fromisoformat(v['pagamento']):%d/%m}"
+                        except ValueError:
+                            pass
+                    falta = f"Faltam {formatar(v['faltam'])}" if v["faltam"] else "Meta batida!"
+                    card.add_widget(rotulo(falta + pag, 12, (1, 1, 1, 0.9)))
+                if v.get("faltou_anterior"):
+                    card.add_widget(rotulo(f"Meta inclui {formatar(v['faltou_anterior'])} do ciclo anterior",
+                                           11, (1, 1, 1, 0.8)))
         c.add_widget(card)
 
         # contas
@@ -664,6 +710,20 @@ class TelaConfig(Screen):
         sec2.add_widget(rotulo("Automático segue o tema do celular.", 12, t["fraco"]))
         c.add_widget(sec2)
 
+        # Atualizações do app
+        c.add_widget(rotulo("Atualizações do app", 13, t["fraco"], negrito=True, altura=26))
+        sec4 = Caixa(t["card"], 16, padding=dp(14), spacing=dp(8))
+        sec4.add_widget(rotulo("Procurar versão nova ao abrir o app", 14, t["texto"]))
+        auto = GrupoChips(["Ligado", "Desligado"], t,
+                          ao_mudar=lambda nome: self._mudar_auto(nome == "Ligado"))
+        auto.escolher("Ligado" if app.config_app.atualizacao_auto else "Desligado")
+        sec4.add_widget(auto)
+        sec4.add_widget(Botao("Verificar atualização", ao_tocar=lambda: app.verificar_atualizacao(manual=True),
+                              cor_fundo=t["card2"], cor_texto=t["texto"], altura=44))
+        if getattr(app, "status_atualizacao", ""):
+            sec4.add_widget(rotulo(app.status_atualizacao, 12, t["fraco"]))
+        c.add_widget(sec4)
+
         # Novidades
         nov = NOVIDADES.get(__version__)
         if nov:
@@ -677,6 +737,11 @@ class TelaConfig(Screen):
         c.add_widget(Widget(size_hint_y=None, height=dp(10)))
         c.add_widget(rotulo(f"{'Ganhos App Teste' if TESTE else 'Ganhos App'} v{__version__}"
                             f"{'-teste' if TESTE else ''}", 11, t["fraco2"], alinhar="center"))
+
+    def _mudar_auto(self, ligado):
+        if ligado != self.app.config_app.atualizacao_auto:
+            self.app.config_app.atualizacao_auto = ligado
+            self.app.mensagem("Atualização automática " + ("ligada" if ligado else "desligada"))
 
     # -- troca de serviço ----------------------------------------------------
     def escolher(self, novo):

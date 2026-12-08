@@ -124,6 +124,11 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
         "gerado_em": resumo.get("gerado_em"),
         "ciclo": resumo.get("mes", ""),
         "pagamento": resumo.get("pagamento"),
+        # pagamento atrasado (PC 2.6.0 em diante; PC antigo não manda e fica como antes)
+        "atrasado": bool(resumo.get("atrasado")),
+        "dias_atraso": int(resumo.get("dias_atraso") or 0),
+        "vencimento": resumo.get("vencimento"),
+        "faltou_anterior": resumo.get("faltou_anterior_centavos", 0),
         "meta": meta,
         "saldo_total": total,
         "saldo_pc": resumo.get("saldo_total_centavos", 0),
