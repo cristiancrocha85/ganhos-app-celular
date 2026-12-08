@@ -1,15 +1,16 @@
 name: Gerar APK do celular
 
 # Gera os dois apps de uma vez:
-#   GanhosApp-teste   -> "Ganhos App Teste" (Dropbox, pasta Ganhos App/celular_teste)
-#   GanhosApp-oficial -> "Ganhos App"       (OneDrive, pasta Ganhos App/celular)
+#   Ganhos_App_Teste.apk   -> "Ganhos App Teste" (Dropbox, pasta Ganhos App/celular_teste)
+#   Ganhos_App_Oficial.apk -> "Ganhos App"       (OneDrive, pasta Ganhos App/celular)
 #
 # Assinatura fixa: o segredo ANDROID_DEBUG_KEYSTORE_B64 (Settings > Secrets and variables >
 # Actions) guarda a chave. Com ela, toda versão nova instala por cima da anterior, sem
 # perder o login nem os lançamentos. Sem o segredo, cada build sai com uma chave diferente.
 #
 # Ao subir a versão em celular/nucleo/versao.py, o job "publicar" cria o Release vX.Y.Z
-# com os dois APKs. É dele que o app tira a atualização automática.
+# com os dois APKs (Ganhos_App_Oficial.apk e Ganhos_App_Teste.apk). É dele que o app tira
+# a atualização automática.
 
 on:
   workflow_dispatch:        # botão "Run workflow" na aba Actions
@@ -82,6 +83,14 @@ jobs:
           yes | buildozer android debug > build.log 2>&1 || { echo "===== ULTIMAS LINHAS ====="; tail -n 150 build.log; exit 1; }
           tail -n 20 build.log
 
+      - name: Dar nome ao APK
+        working-directory: celular
+        run: |
+          if [ "${{ matrix.variante }}" = "oficial" ]; then NOME=Ganhos_App_Oficial; else NOME=Ganhos_App_Teste; fi
+          mkdir -p saida
+          cp "$(ls bin/*.apk | head -n 1)" "saida/$NOME.apk"
+          ls -l saida
+
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
@@ -90,8 +99,8 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: GanhosApp-${{ matrix.variante }}
-          path: celular/bin/*.apk
+          name: ${{ matrix.variante == 'oficial' && 'Ganhos_App_Oficial' || 'Ganhos_App_Teste' }}
+          path: celular/saida/*.apk
 
   publicar:
     needs: apk
@@ -121,8 +130,9 @@ jobs:
             exit 0
           fi
           mkdir -p publicar
-          cp "$(ls apks/GanhosApp-oficial/*.apk | head -n 1)" "publicar/GanhosApp-oficial-$VER.apk"
-          cp "$(ls apks/GanhosApp-teste/*.apk | head -n 1)" "publicar/GanhosApp-teste-$VER.apk"
+          cp apks/Ganhos_App_Oficial/Ganhos_App_Oficial.apk publicar/
+          cp apks/Ganhos_App_Teste/Ganhos_App_Teste.apk publicar/
+          ls -l publicar
           python3 -c "import sys; sys.path.insert(0, 'celular'); from nucleo.versao import __version__, NOVIDADES; print('\n'.join('- ' + n for n in NOVIDADES.get(__version__, [])))" > notas.md
           cat notas.md
           gh release create "v$VER" publicar/*.apk --title "Ganhos App celular $VER" --notes-file notas.md
