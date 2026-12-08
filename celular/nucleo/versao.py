@@ -1,8 +1,13 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 
 NOVIDADES = {
+    "1.1.4": [
+        "Pendente maior que o saldo: mostra quanto já está separado e quanto falta para completá-lo, "
+        "sem valor livre negativo",
+        "O saldo de cada conta passa de um ciclo para o outro (precisa do PC 2.6.4)",
+    ],
     "1.1.3": [
         "O app avisa sozinho quando o dia do pagamento já passou e falta dinheiro, mesmo antes de o PC "
         "mandar o atraso (quem decide o que fazer continua sendo o PC)",
