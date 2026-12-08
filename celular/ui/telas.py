@@ -4,7 +4,7 @@ import threading
 import webbrowser
 from datetime import date, datetime, timedelta
 
-from kivy.clock import mainthread
+from kivy.clock import Clock, mainthread
 from kivy.core.clipboard import Clipboard
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
@@ -525,11 +525,15 @@ class TelaNovo(Screen):
         app.fila.adicionar(lanc)
         self.teclado.limpar()
         self.obs.text = ""
-        self._data(0)
+        app.ir("inicio")                                  # volta na hora
         app.mensagem(f"Lançamento salvo: {formatar(lanc['valor_centavos'])}")
-        app.ir("inicio")
-        app.atualizar_telas()
-        app.sincronizar()
+        # o trabalho pesado vem depois de a tela já ter trocado
+        Clock.schedule_once(lambda dt: self._depois_de_salvar(), 0.05)
+
+    def _depois_de_salvar(self):
+        self._data(0)
+        self.app.atualizar_telas(so_a_visivel=True)
+        self.app.enviar_em_segundo_plano()
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,13 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.1.4"
+__version__ = "1.1.5"
 
 NOVIDADES = {
+    "1.1.5": [
+        "O app não atualiza mais sozinho: o resumo do PC só é buscado quando você puxa a tela para baixo",
+        "Os lançamentos continuam indo para o PC por trás, sem girar nada e sem recarregar a tela",
+        "Salvar ficou mais rápido: volta para o Início na hora e o resto é feito depois",
+    ],
     "1.1.4": [
         "Pendente maior que o saldo: mostra quanto já está separado e quanto falta para completá-lo, "
         "sem valor livre negativo",
