@@ -86,6 +86,11 @@ def teste_vencido_sem_o_pc_avisar():
     assert v["atrasado"] and not v["vencido"] and v["dias_atraso"] == 3
 
 
+def teste_pendente_maior_que_saldo_nao_soma():
+    v = saldo.montar({"meta_centavos": 310000, "saldo_total_centavos": 843, "pendente_centavos": 40000}, [], [])
+    assert v["faltam"] == 310000 and v["porcentagem"] == 0 and v["livre"] == 843 - 40000
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("teste_") and callable(f):

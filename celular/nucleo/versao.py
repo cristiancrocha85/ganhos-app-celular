@@ -7,6 +7,7 @@ NOVIDADES = {
         "Pendente maior que o saldo: mostra quanto já está separado e quanto falta para completá-lo, "
         "sem valor livre negativo",
         "O saldo de cada conta passa de um ciclo para o outro (precisa do PC 2.6.4)",
+        "O pendente sem data não soma mais no \"Faltam\" da meta",
     ],
     "1.1.3": [
         "O app avisa sozinho quando o dia do pagamento já passou e falta dinheiro, mesmo antes de o PC "

@@ -122,7 +122,8 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
     ganhos = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "ganho" and not x.get("erro"))
     saidas = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "saida" and not x.get("erro"))
     mostrar = [c for c in contas if contas[c] or c in ("Conta Uber", "Conta Pix") or c in contas_pendentes]
-    faltam = max(meta - livre, 0) if meta else 0
+    # o pendente nunca entra na meta: enquanto o saldo não cobre o pendente, o livre fica em zero
+    faltam = max(meta - max(livre, 0), 0) if meta else 0
     # O app também percebe sozinho que o dia do pagamento já passou (mesmo que o PC ainda
     # não tenha mandado o atraso). Quem decide o que fazer continua sendo o PC.
     atrasado = bool(resumo.get("atrasado"))
@@ -154,7 +155,7 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
         "livre": livre,
         "pendencias": [p for p in resumo.get("pendencias", []) if p.get("falta_centavos")],
         "faltam": faltam,
-        "porcentagem": max(0, min(100, int(livre * 100 / meta))) if meta else 0,
+        "porcentagem": max(0, min(100, int(max(livre, 0) * 100 / meta))) if meta else 0,
         "contas": [(c, contas[c], c in contas_pendentes) for c in mostrar],
         "dinheiro_futuro": resumo.get("dinheiro_futuro_centavos", 0),
         "lancamentos": lancamentos,
