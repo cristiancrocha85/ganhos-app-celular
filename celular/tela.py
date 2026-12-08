@@ -74,13 +74,18 @@ class GanhosApp(App):
         self.resumo = Resumo(self.user_data_dir)
         self.criar_nuvem()
         self._sincronizando = False
+        self._enviando = False
+        self._trava_envio = threading.Lock()     # um envio por vez (puxar a tela e salvar ao mesmo tempo)
+        self._sujas = set()                      # telas para remontar quando forem abertas
         self.ultimo_erro = ""
         self.ultima_sinc = self.config_app.dados.get("ultima_sinc")
         self.visao = saldo.montar(None, [], [])
         Window.softinput_mode = "below_target"
         Window.bind(on_keyboard=self._tecla)
         self._montar_telas("inicio")
-        Clock.schedule_once(lambda dt: self.sincronizar(), 0.6)
+        # Sem atualização automática: o resumo do PC só é buscado quando você puxa a tela para baixo.
+        # O que estiver na fila (lançamentos feitos sem internet) é enviado por trás, sem recarregar.
+        Clock.schedule_once(lambda dt: self.enviar_em_segundo_plano(), 1.5)
         self._procurando_atualizacao = False
         self.status_atualizacao = ""
         if self.config_app.atualizacao_auto:
@@ -107,6 +112,11 @@ class GanhosApp(App):
 
     # -- navegação -------------------------------------------------------------
     def ir(self, nome):
+        if nome in self._sujas:                  # remonta só quando a tela for aberta
+            self._sujas.discard(nome)
+            tela = {"inicio": self.t_inicio, "historico": self.t_hist}.get(nome)
+            if tela is not None:
+                tela.atualizar()
         if nome == "novo":
             self.t_novo.preparar()
         if nome == "config":
@@ -157,11 +167,18 @@ class GanhosApp(App):
         self.nuvem = arm.criar(self.config_app.servico, self.config_app, PASTA_REMOTA,
                                ONEDRIVE_CLIENT_ID, DROPBOX_APP_KEY)
 
-    def atualizar_telas(self):
+    def atualizar_telas(self, so_a_visivel=False):
+        """Recalcula os números e remonta as telas. so_a_visivel=True remonta só a que está na
+        frente (as outras são remontadas quando abertas): deixa o salvar bem mais rápido."""
         resumo = self.resumo.ler()
         self.fila.enviados.limpar_confirmados(resumo)
         self.visao = saldo.montar(resumo, self.fila.itens(), self.fila.enviados.itens())
-        for tela in (self.t_inicio, self.t_hist):
+        atual = self.telas.current if getattr(self, "telas", None) is not None else "inicio"
+        for nome, tela in (("inicio", self.t_inicio), ("historico", self.t_hist)):
+            if so_a_visivel and nome != atual:
+                self._sujas.add(nome)
+                continue
+            self._sujas.discard(nome)
             try:
                 tela.atualizar()
             except Exception:
@@ -184,8 +201,8 @@ class GanhosApp(App):
         else:
             self.fila.adicionar(criar_correcao(item, excluir, valor_certo))
             self.mensagem("Correção enviada para o PC")
-        self.atualizar_telas()
-        self.sincronizar()
+        self.atualizar_telas(so_a_visivel=True)
+        self.enviar_em_segundo_plano()
 
     # -- sincronização -------------------------------------------------------------
     def _paineis(self):
@@ -210,10 +227,30 @@ class GanhosApp(App):
             p.comecar()
         threading.Thread(target=self._sync, args=(self.nuvem, depois), daemon=True).start()
 
+    def enviar_em_segundo_plano(self):
+        """Manda para a nuvem o que está na fila, sem girar nada e sem recarregar a tela.
+        O resumo do PC continua sendo buscado só quando você puxa a tela para baixo."""
+        if self._enviando or self._sincronizando or not self.nuvem.conectado() or not self.fila.arquivos():
+            return
+        self._enviando = True
+        nuvem = self.nuvem
+
+        def tarefa():
+            try:
+                with self._trava_envio:
+                    self.fila.enviar_todos(nuvem)
+            except Exception as e:      # sem internet: fica na fila e vai na próxima vez
+                log(f"envio em segundo plano não deu: {e!r}")
+            finally:
+                self._enviando = False
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
     def _sync(self, nuvem, depois):
         erro = ""
         try:
-            self.fila.enviar_todos(nuvem)
+            with self._trava_envio:
+                self.fila.enviar_todos(nuvem)
             self.resumo.atualizar(nuvem)
         except arm.ErroArmazenamento as e:
             erro = str(e)
@@ -300,7 +337,8 @@ class GanhosApp(App):
         return True
 
     def on_resume(self):
-        Clock.schedule_once(lambda dt: self.sincronizar(), 0.3)
+        # não recarrega sozinho; só manda o que ficou na fila
+        Clock.schedule_once(lambda dt: self.enviar_em_segundo_plano(), 0.5)
 
 
 def tela_de_erro(texto_erro, pasta=None):
