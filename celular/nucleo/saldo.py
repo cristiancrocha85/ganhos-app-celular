@@ -122,14 +122,29 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
     ganhos = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "ganho" and not x.get("erro"))
     saidas = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "saida" and not x.get("erro"))
     mostrar = [c for c in contas if contas[c] or c in ("Conta Uber", "Conta Pix") or c in contas_pendentes]
+    faltam = max(meta - livre, 0) if meta else 0
+    # O app também percebe sozinho que o dia do pagamento já passou (mesmo que o PC ainda
+    # não tenha mandado o atraso). Quem decide o que fazer continua sendo o PC.
+    atrasado = bool(resumo.get("atrasado"))
+    dias_atraso = int(resumo.get("dias_atraso") or 0)
+    vencido = False
+    if not atrasado and resumo.get("pagamento"):
+        try:
+            venc = date.fromisoformat(resumo["pagamento"])
+        except ValueError:
+            venc = None
+        if venc and hoje > venc:
+            vencido = True
+            dias_atraso = (hoje - venc).days
     return {
         "tem_resumo": bool(resumo),
         "gerado_em": resumo.get("gerado_em"),
         "ciclo": resumo.get("mes", ""),
         "pagamento": resumo.get("pagamento"),
         # pagamento atrasado (PC 2.6.0 em diante; PC antigo não manda e fica como antes)
-        "atrasado": bool(resumo.get("atrasado")),
-        "dias_atraso": int(resumo.get("dias_atraso") or 0),
+        "atrasado": atrasado,
+        "vencido": vencido,          # o dia do pagamento passou e o PC ainda não fechou o ciclo
+        "dias_atraso": dias_atraso,
         "vencimento": resumo.get("vencimento"),
         "faltou_anterior": resumo.get("faltou_anterior_centavos", 0),
         "meta": meta,
@@ -138,7 +153,7 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
         "em_aberto": em_aberto,
         "livre": livre,
         "pendencias": [p for p in resumo.get("pendencias", []) if p.get("falta_centavos")],
-        "faltam": max(meta - livre, 0) if meta else 0,
+        "faltam": faltam,
         "porcentagem": max(0, min(100, int(livre * 100 / meta))) if meta else 0,
         "contas": [(c, contas[c], c in contas_pendentes) for c in mostrar],
         "dinheiro_futuro": resumo.get("dinheiro_futuro_centavos", 0),

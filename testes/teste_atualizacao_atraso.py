@@ -74,6 +74,18 @@ def teste_pendente_separado():
     assert v["em_aberto"] == 0 and v["livre"] == 500 and v["faltam"] == 500
 
 
+def teste_vencido_sem_o_pc_avisar():
+    from datetime import date
+    resumo = {"meta_centavos": 310000, "saldo_total_centavos": 272139, "pagamento": "2026-12-05"}
+    v = saldo.montar(resumo, [], [], hoje=date(2026, 12, 8))
+    assert v["vencido"] and not v["atrasado"] and v["dias_atraso"] == 3 and v["faltam"] == 37861
+    v = saldo.montar(resumo, [], [], hoje=date(2026, 12, 5))           # no próprio dia ainda não venceu
+    assert not v["vencido"] and v["dias_atraso"] == 0
+    resumo.update(atrasado=True, dias_atraso=3)                          # o PC já marcou o atraso
+    v = saldo.montar(resumo, [], [], hoje=date(2026, 12, 8))
+    assert v["atrasado"] and not v["vencido"] and v["dias_atraso"] == 3
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("teste_") and callable(f):
