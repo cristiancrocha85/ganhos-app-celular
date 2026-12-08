@@ -15,8 +15,8 @@ from nucleo.http import Resposta              # noqa: E402
 RELEASE = {
     "tag_name": "v1.1.0", "body": "Novidades", "html_url": "https://github.com/x/y/releases/tag/v1.1.0",
     "assets": [
-        {"name": "GanhosApp-oficial-1.1.0.apk", "browser_download_url": "https://x/oficial.apk", "size": 10},
-        {"name": "GanhosApp-teste-1.1.0.apk", "browser_download_url": "https://x/teste.apk", "size": 11},
+        {"name": "Ganhos_App_Oficial.apk", "browser_download_url": "https://x/oficial.apk", "size": 10},
+        {"name": "Ganhos_App_Teste.apk", "browser_download_url": "https://x/teste.apk", "size": 11},
     ],
 }
 
