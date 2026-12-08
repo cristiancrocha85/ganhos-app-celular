@@ -64,6 +64,16 @@ def teste_atraso_no_resumo():
     assert not v["atrasado"] and v["dias_atraso"] == 0
 
 
+def teste_pendente_separado():
+    resumo = {"meta_centavos": 310000, "saldo_total_centavos": 50000, "contas": {"Conta Uber": 50000},
+              "pendente_centavos": 37861, "pendencias": [{"descricao": "Ciclo 08/11", "falta_centavos": 37861}]}
+    v = saldo.montar(resumo, [], [])
+    assert v["em_aberto"] == 37861 and v["livre"] == 12139 and v["saldo_total"] == 50000
+    assert v["faltam"] == 310000 - 12139 and v["porcentagem"] == 3 and len(v["pendencias"]) == 1
+    v = saldo.montar({"meta_centavos": 1000, "saldo_total_centavos": 500}, [], [])   # PC antigo
+    assert v["em_aberto"] == 0 and v["livre"] == 500 and v["faltam"] == 500
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("teste_") and callable(f):
