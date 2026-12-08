@@ -83,12 +83,23 @@ jobs:
           yes | buildozer android debug > build.log 2>&1 || { echo "===== ULTIMAS LINHAS ====="; tail -n 150 build.log; exit 1; }
           tail -n 20 build.log
 
-      - name: Dar nome ao APK
+      - name: Dar nome ao APK e assinar com a chave fixa
         working-directory: celular
         run: |
           if [ "${{ matrix.variante }}" = "oficial" ]; then NOME=Ganhos_App_Oficial; else NOME=Ganhos_App_Teste; fi
           mkdir -p saida
           cp "$(ls bin/*.apk | head -n 1)" "saida/$NOME.apk"
+          # O buildozer assina com uma chave de depuração nova a cada build (não usa a de ~/.android).
+          # Por isso assinamos de novo aqui, com a chave fixa: assim cada versão instala por cima da outra.
+          if [ -f ~/.android/debug.keystore ]; then
+            APKSIGNER=$(ls $HOME/.buildozer/android/platform/android-sdk/build-tools/*/apksigner \
+                           ${ANDROID_HOME:-/nonexistent}/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)
+            echo "apksigner: $APKSIGNER"
+            "$APKSIGNER" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
+              --ks-key-alias androiddebugkey --key-pass pass:android "saida/$NOME.apk"
+            "$APKSIGNER" verify --print-certs "saida/$NOME.apk" | tee assinatura.txt
+            grep -q "CN=Ganhos App" assinatura.txt || { echo "::error::O APK não ficou com a chave fixa."; exit 1; }
+          fi
           ls -l saida
 
       - uses: actions/upload-artifact@v6
