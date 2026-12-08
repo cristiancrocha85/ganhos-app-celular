@@ -2,7 +2,7 @@
 Atualização do app pelo GitHub (Releases).
 
 Cada versão é publicada pelo GitHub Actions como um Release (tag v1.1.0) com os
-dois APKs: GanhosApp-oficial-1.1.0.apk e GanhosApp-teste-1.1.0.apk.
+dois APKs: Ganhos_App_Oficial.apk e Ganhos_App_Teste.apk.
 O app confere o último Release, compara com a própria versão e, se houver uma
 mais nova, oferece baixar. O Android não deixa instalar sem um toque em
 "Instalar" (fora da Play Store), então o download abre pelo navegador e o

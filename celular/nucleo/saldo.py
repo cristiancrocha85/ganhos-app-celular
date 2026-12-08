@@ -116,6 +116,9 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
     lancamentos.sort(key=lambda x: (x.get("data") or "", 1 if x.get("pendente") else 0), reverse=True)
 
     meta = resumo.get("meta_centavos", 0)
+    # pagamento que ficou em aberto, sem data (PC 2.6.1): separado do saldo, fora da meta
+    em_aberto = int(resumo.get("pendente_centavos") or 0)
+    livre = total - em_aberto
     ganhos = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "ganho" and not x.get("erro"))
     saidas = sum(x["valor_centavos"] for x in lancamentos if x.get("tipo") == "saida" and not x.get("erro"))
     mostrar = [c for c in contas if contas[c] or c in ("Conta Uber", "Conta Pix") or c in contas_pendentes]
@@ -132,8 +135,11 @@ def montar(resumo: dict | None, na_fila: list, enviados: list, hoje: date | None
         "meta": meta,
         "saldo_total": total,
         "saldo_pc": resumo.get("saldo_total_centavos", 0),
-        "faltam": max(meta - total, 0) if meta else 0,
-        "porcentagem": max(0, min(100, int(total * 100 / meta))) if meta else 0,
+        "em_aberto": em_aberto,
+        "livre": livre,
+        "pendencias": [p for p in resumo.get("pendencias", []) if p.get("falta_centavos")],
+        "faltam": max(meta - livre, 0) if meta else 0,
+        "porcentagem": max(0, min(100, int(livre * 100 / meta))) if meta else 0,
         "contas": [(c, contas[c], c in contas_pendentes) for c in mostrar],
         "dinheiro_futuro": resumo.get("dinheiro_futuro_centavos", 0),
         "lancamentos": lancamentos,

@@ -15,8 +15,8 @@ from nucleo.http import Resposta              # noqa: E402
 RELEASE = {
     "tag_name": "v1.1.0", "body": "Novidades", "html_url": "https://github.com/x/y/releases/tag/v1.1.0",
     "assets": [
-        {"name": "GanhosApp-oficial-1.1.0.apk", "browser_download_url": "https://x/oficial.apk", "size": 10},
-        {"name": "GanhosApp-teste-1.1.0.apk", "browser_download_url": "https://x/teste.apk", "size": 11},
+        {"name": "Ganhos_App_Oficial.apk", "browser_download_url": "https://x/oficial.apk", "size": 10},
+        {"name": "Ganhos_App_Teste.apk", "browser_download_url": "https://x/teste.apk", "size": 11},
     ],
 }
 
@@ -62,6 +62,16 @@ def teste_atraso_no_resumo():
     assert v["atrasado"] and v["dias_atraso"] == 3 and v["faltam"] == 40000 and v["faltou_anterior"] == 20000
     v = saldo.montar({"meta_centavos": 1000}, [], [])           # PC antigo: sem os campos novos
     assert not v["atrasado"] and v["dias_atraso"] == 0
+
+
+def teste_pendente_separado():
+    resumo = {"meta_centavos": 310000, "saldo_total_centavos": 50000, "contas": {"Conta Uber": 50000},
+              "pendente_centavos": 37861, "pendencias": [{"descricao": "Ciclo 08/11", "falta_centavos": 37861}]}
+    v = saldo.montar(resumo, [], [])
+    assert v["em_aberto"] == 37861 and v["livre"] == 12139 and v["saldo_total"] == 50000
+    assert v["faltam"] == 310000 - 12139 and v["porcentagem"] == 3 and len(v["pendencias"]) == 1
+    v = saldo.montar({"meta_centavos": 1000, "saldo_total_centavos": 500}, [], [])   # PC antigo
+    assert v["em_aberto"] == 0 and v["livre"] == 500 and v["faltam"] == 500
 
 
 if __name__ == "__main__":

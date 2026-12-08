@@ -199,7 +199,8 @@ def barra_por_conta(v, t):
     meta = v["meta"] or 1
     partes = [(nome, valor) for nome, valor, _p in v["contas"] if valor > 0]
     soma = sum(valor for _n, valor in partes)
-    cheio = max(min(v["saldo_total"], meta), 0) / meta          # fração da barra preenchida
+    livre = v.get("livre", v["saldo_total"])                   # sem o separado para pendências
+    cheio = max(min(livre, meta), 0) / meta                    # fração da barra preenchida
     usado = 0.0
     if soma and cheio > 0:
         # Uber, 99, Dinheiro e por último o Pix a transferir
@@ -294,6 +295,11 @@ class TelaInicio(Screen):
                 linha.add_widget(rotulo_linha(f"{v['porcentagem']}%", 12, branco, negrito=True,
                                               alinhar="right", size_hint_x=None, width=dp(50)))
                 card.add_widget(linha)
+                if v.get("em_aberto"):
+                    card.add_widget(rotulo(f"→ {formatar(v['em_aberto'])} separados para o pendente", 12,
+                                           (1, 1, 1, 0.85)))
+                    card.add_widget(rotulo(f"→ {formatar(v['livre'])} livres para a meta", 13, branco,
+                                           negrito=True))
                 card.add_widget(barra_por_conta(v, t))
                 pix = next((valor for nome, valor, _p in v["contas"] if nome == "Conta Pix"), 0)
                 if pix > 0:
@@ -317,6 +323,14 @@ class TelaInicio(Screen):
                             pass
                     falta = f"Faltam {formatar(v['faltam'])}" if v["faltam"] else "Meta batida!"
                     card.add_widget(rotulo(falta + pag, 12, (1, 1, 1, 0.9)))
+                for pend in v.get("pendencias", []):
+                    caixa_pend = Caixa(t["pendente_claro"], 12, padding=(dp(10), dp(8)), spacing=dp(2))
+                    caixa_pend.add_widget(rotulo(f"⚠ Pendente — {pend.get('descricao', '')}: "
+                                                 f"{formatar(pend.get('falta_centavos', 0))}", 13,
+                                                 t["pendente"], negrito=True))
+                    caixa_pend.add_widget(rotulo("Sem data. Quando pagar, marque no PC "
+                                                 "(\"Paguei o pendente\").", 11, t["pendente"]))
+                    card.add_widget(caixa_pend)
                 if v.get("faltou_anterior"):
                     card.add_widget(rotulo(f"Meta inclui {formatar(v['faltou_anterior'])} do ciclo anterior",
                                            11, (1, 1, 1, 0.8)))

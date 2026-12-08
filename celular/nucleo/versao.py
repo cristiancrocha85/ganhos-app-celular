@@ -1,8 +1,15 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 NOVIDADES = {
+    "1.1.1": [
+        "Pendente sem data: quando parte de um pagamento fica em aberto, o Início mostra o aviso do "
+        "pendente e quanto do saldo está separado para ele e quanto está livre para a meta "
+        "(precisa do PC 2.6.1)",
+        "A barra e o \"Faltam\" contam só o que está livre para a meta",
+        "APKs com nomes novos: Ganhos_App_Oficial.apk e Ganhos_App_Teste.apk",
+    ],
     "1.1.0": [
         "Atualização automática: ao abrir, o app confere se há versão nova e pergunta se quer atualizar "
         "(o download abre no navegador; depois é só tocar em Instalar)",
