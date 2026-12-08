@@ -296,9 +296,13 @@ class TelaInicio(Screen):
                                               alinhar="right", size_hint_x=None, width=dp(50)))
                 card.add_widget(linha)
                 if v.get("em_aberto"):
-                    card.add_widget(rotulo(f"→ {formatar(v['em_aberto'])} separados para o pendente", 12,
-                                           (1, 1, 1, 0.85)))
-                    card.add_widget(rotulo(f"→ {formatar(v['livre'])} livres para a meta", 13, branco,
+                    separado = min(v["em_aberto"], max(v["saldo_total"], 0))
+                    falta_pend = v["em_aberto"] - separado
+                    txt = f"→ {formatar(separado)} separados para o pendente"
+                    if falta_pend:
+                        txt += f" (faltam {formatar(falta_pend)})"
+                    card.add_widget(rotulo(txt, 12, (1, 1, 1, 0.85)))
+                    card.add_widget(rotulo(f"→ {formatar(max(v['livre'], 0))} livres para a meta", 13, branco,
                                            negrito=True))
                 card.add_widget(barra_por_conta(v, t))
                 pix = next((valor for nome, valor, _p in v["contas"] if nome == "Conta Pix"), 0)
