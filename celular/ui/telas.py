@@ -305,15 +305,26 @@ class TelaInicio(Screen):
                 if pix > 0:
                     card.add_widget(rotulo(f"[color={COR_PIX_HEX}]●[/color] Pix a transferir: "
                                            f"{formatar(pix)}", 12, branco))
-                if v.get("atrasado"):
+                if v.get("atrasado") or (v.get("vencido") and v["faltam"]):
                     dias = v.get("dias_atraso", 0)
                     quando = "hoje" if dias == 0 else f"há {dias} {'dia' if dias == 1 else 'dias'}"
                     falta = (f"Faltam {formatar(v['faltam'])}" if v["faltam"] else "Meta batida, já dá para pagar!")
                     caixa_atraso = Caixa(t["pendente_claro"], 12, padding=(dp(10), dp(8)), spacing=dp(2))
-                    caixa_atraso.add_widget(rotulo(f"⚠ Pagamento em atraso {quando}", 13, t["pendente"],
-                                                   negrito=True))
+                    titulo = (f"⚠ Pagamento em atraso {quando}" if v.get("atrasado")
+                              else f"⚠ O pagamento venceu {quando}")
+                    caixa_atraso.add_widget(rotulo(titulo, 13, t["pendente"], negrito=True))
                     caixa_atraso.add_widget(rotulo(falta, 12, t["pendente"]))
+                    if not v.get("atrasado"):
+                        caixa_atraso.add_widget(rotulo("Abra o programa no PC para dizer o que aconteceu "
+                                                       "(atrasar, pagar uma parte…).", 11, t["pendente"]))
                     card.add_widget(caixa_atraso)
+                elif v.get("vencido"):
+                    caixa_fim = Caixa(t["pendente_claro"], 12, padding=(dp(10), dp(8)), spacing=dp(2))
+                    caixa_fim.add_widget(rotulo("✓ Ciclo terminou com a meta batida", 13, t["pendente"],
+                                                negrito=True))
+                    caixa_fim.add_widget(rotulo("Abra o programa no PC para fechar o ciclo e começar o próximo.",
+                                                11, t["pendente"]))
+                    card.add_widget(caixa_fim)
                 else:
                     pag = ""
                     if v.get("pagamento"):

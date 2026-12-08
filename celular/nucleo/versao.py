@@ -1,8 +1,13 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 NOVIDADES = {
+    "1.1.3": [
+        "O app avisa sozinho quando o dia do pagamento já passou e falta dinheiro, mesmo antes de o PC "
+        "mandar o atraso (quem decide o que fazer continua sendo o PC)",
+        "Se a meta foi batida e o dia do pagamento passou, avisa para abrir o PC e fechar o ciclo",
+    ],
     "1.1.2": [
         "Correção: os APKs agora saem mesmo com a assinatura fixa (antes cada versão saía com uma "
         "assinatura diferente e o Android recusava instalar por cima)",
