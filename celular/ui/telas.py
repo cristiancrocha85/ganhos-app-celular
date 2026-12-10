@@ -17,7 +17,7 @@ from kivy.uix.widget import Widget
 from kivy.utils import escape_markup
 
 from nucleo import armazenamento as arm
-from nucleo.config import (CATEGORIAS_SAIDA, CONTA_DA_ORIGEM, CONTAS, NOMES_SERVICO, NOMES_TEMA,
+from nucleo.config import (CATEGORIAS_SAIDA, categorias_do_resumo, CONTA_DA_ORIGEM, CONTAS, NOMES_SERVICO, NOMES_TEMA,
                            ORIGENS, PASTA_REMOTA, SERVICOS, TEMAS, TESTE, TRANSF_DE, TRANSF_PARA)
 from nucleo.fila import criar_correcao, criar_lancamento
 from nucleo.valores import data_br, formatar
@@ -465,6 +465,7 @@ class TelaNovo(Screen):
     def mudar_tipo(self, tipo):
         t = self.app.tema
         self.tipo = tipo
+        self.area_sub = None
         self.area1.clear_widgets()
         self.area2.clear_widgets()
         if tipo == "ganho":
@@ -483,13 +484,43 @@ class TelaNovo(Screen):
             self.obs.hint_text = "Observação (opcional)"
         else:
             self.lb1.text, self.lb2.text = "Saiu da conta", "Categoria"
+            # categorias e subcategorias vêm do PC (cadastrar é lá)
+            self.cats = dict(categorias_do_resumo(self.app.resumo.ler()))
+            nomes = [n for n in self.cats if n != "Pagamento pendente"]
             self.g1 = GrupoChips(CONTAS, t)
-            self.g2 = GrupoChips(CATEGORIAS_SAIDA, t)
+            self.g2 = GrupoChips(nomes, t, ao_mudar=self._categoria_mudou)
             self.g1.escolher("Conta Uber")
-            self.g2.escolher(CATEGORIAS_SAIDA[0])
+            self.g2.escolher(nomes[0])
             self.obs.hint_text = "Observação (opcional) — ex.: posto da avenida"
+        self.g3 = None
         self.area1.add_widget(self.g1)
         self.area2.add_widget(self.g2)
+        if tipo == "saida":
+            self.area_sub = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+            self.area_sub.bind(minimum_height=self.area_sub.setter("height"))
+            self.area2.add_widget(self.area_sub)
+            self._categoria_mudou(self.g2.valor)
+
+    SEM_SUB = "Nenhuma"
+
+    def _categoria_mudou(self, categoria):
+        """Mostra as subcategorias da categoria escolhida (opcional; some se não tiver)."""
+        if getattr(self, "area_sub", None) is None:
+            return
+        t = self.app.tema
+        self.area_sub.clear_widgets()
+        self.g3 = None
+        subs = self.cats.get(categoria, []) if hasattr(self, "cats") else []
+        if subs:
+            self.area_sub.add_widget(rotulo("Subcategoria (opcional)", 12, t["fraco"]))
+            self.g3 = GrupoChips([self.SEM_SUB] + subs, t)
+            self.g3.escolher(self.SEM_SUB)
+            self.area_sub.add_widget(self.g3)
+
+    def _sub_escolhida(self):
+        if self.g3 is None or self.g3.valor in (None, self.SEM_SUB):
+            return None
+        return self.g3.valor
 
     def _origem_mudou(self, origem):
         self.g2.escolher(CONTA_DA_ORIGEM.get(origem, "Conta Pix"))
@@ -502,6 +533,8 @@ class TelaNovo(Screen):
         """Chamado ao abrir a tela."""
         if not self.data.text:
             self._data(0)
+        if getattr(self, "tipo", None) == "saida":       # pega as categorias mais novas do PC
+            self.mudar_tipo("saida")
 
     def salvar(self):
         app = self.app
@@ -518,7 +551,8 @@ class TelaNovo(Screen):
                                         de=self.g1.valor, para=self.g2.valor)
             else:
                 lanc = criar_lancamento("saida", self.teclado.centavos, self.data.text, self.obs.text,
-                                        conta=self.g1.valor, categoria=self.g2.valor)
+                                        conta=self.g1.valor, categoria=self.g2.valor,
+                                        subcategoria=self._sub_escolhida())
         except ValueError as e:
             app.avisar("Falta alguma coisa", str(e))
             return

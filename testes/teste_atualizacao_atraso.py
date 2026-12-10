@@ -91,6 +91,19 @@ def teste_pendente_maior_que_saldo_nao_soma():
     assert v["faltam"] == 310000 and v["porcentagem"] == 0 and v["livre"] == 843 - 40000
 
 
+def teste_categorias_vindas_do_pc():
+    from nucleo.config import CATEGORIAS_SAIDA, categorias_do_resumo
+    from nucleo.fila import criar_lancamento
+    assert categorias_do_resumo(None) == [(c, []) for c in CATEGORIAS_SAIDA]        # PC antigo
+    r = {"categorias": [{"nome": "Manutenção", "subcategorias": ["Pneu", "Óleo"]}, {"nome": "Pedágio"}]}
+    assert categorias_do_resumo(r) == [("Manutenção", ["Pneu", "Óleo"]), ("Pedágio", [])]
+    lanc = criar_lancamento("saida", 5000, "09/12/2026", conta="Conta Uber", categoria="Manutenção",
+                            subcategoria="Pneu")
+    assert lanc["subcategoria"] == "Pneu"
+    assert "subcategoria" not in criar_lancamento("saida", 100, "09/12/2026", conta="Conta Uber",
+                                                  categoria="Pedágio")
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("teste_") and callable(f):

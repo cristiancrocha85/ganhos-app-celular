@@ -34,6 +34,18 @@ TRANSF_DE = ["Carteira 99", "Conta Pix"]
 TRANSF_PARA = ["Conta Uber", "Conta Pix"]
 CATEGORIAS_SAIDA = ["Combustível", "Alimentação", "Pedágio", "Manutenção", "Empréstimo", "Outros"]
 
+
+def categorias_do_resumo(resumo):
+    """[(categoria, [subcategorias])] cadastradas no PC (vêm no resumo). O app só mostra;
+    cadastrar é no PC. Sem resumo (ou PC antigo), usa a lista padrão sem subcategorias."""
+    lista = []
+    for c in (resumo or {}).get("categorias") or []:
+        nome = str(c.get("nome") or "").strip() if isinstance(c, dict) else ""
+        if nome:
+            subs = [str(x).strip() for x in (c.get("subcategorias") or []) if str(x).strip()]
+            lista.append((nome, subs))
+    return lista or [(c, []) for c in CATEGORIAS_SAIDA]
+
 TEMAS = ("automatico", "claro", "escuro")
 NOMES_TEMA = {"automatico": "Automático", "claro": "Claro", "escuro": "Escuro"}
 

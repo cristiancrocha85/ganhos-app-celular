@@ -27,7 +27,8 @@ def _agora():
 
 
 def criar_lancamento(tipo, valor_centavos, data_texto, descricao="",
-                     origem=None, conta=None, de=None, para=None, categoria=None) -> dict:
+                     origem=None, conta=None, de=None, para=None, categoria=None,
+                     subcategoria=None) -> dict:
     if tipo not in TIPOS:
         raise ValueError("Escolha Ganho, Transferência ou Saída")
     if valor_centavos <= 0:
@@ -55,6 +56,8 @@ def criar_lancamento(tipo, valor_centavos, data_texto, descricao="",
         lanc.update(de=de, para=para)
     else:
         lanc.update(conta=conta, categoria=categoria or "Outros")
+        if subcategoria:
+            lanc["subcategoria"] = subcategoria
     return lanc
 
 
