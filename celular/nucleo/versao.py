@@ -1,8 +1,13 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.1.5"
+__version__ = "1.2.0"
 
 NOVIDADES = {
+    "1.2.0": [
+        "Categorias e subcategorias de saída vêm do PC (cadastrar é no PC, em Configurações)",
+        "Ao lançar uma saída, escolha a subcategoria (opcional) logo abaixo da categoria",
+        "Histórico mostra a saída com a subcategoria (ex.: Manutenção › Pneu)",
+    ],
     "1.1.5": [
         "O app não atualiza mais sozinho: o resumo do PC só é buscado quando você puxa a tela para baixo",
         "Os lançamentos continuam indo para o PC por trás, sem girar nada e sem recarregar a tela",

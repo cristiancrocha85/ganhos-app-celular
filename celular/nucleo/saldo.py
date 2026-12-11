@@ -39,6 +39,8 @@ def descricao_app(item: dict) -> str:
         return f"Ganho {item.get('origem') or ''}".strip()
     if tipo == "saida":
         d = f"Saída · {item.get('categoria') or 'Outros'}"
+        if item.get("subcategoria"):
+            d += f" › {item['subcategoria']}"
         return d + (f" ({item['descricao']})" if item.get("descricao") else "")
     return f"{item.get('de')} → {item.get('para')}"
 
